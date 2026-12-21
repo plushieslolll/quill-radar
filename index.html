@@ -20,7 +20,11 @@
 const el=id=>document.getElementById(id)
 function outline(s){
 const tokens=marked.lexer(s),heads=tokens.filter(t=>t.type==='heading')
-return heads.length+' headings · '+tokens.filter(t=>t.type==='code').length+' code blocks\n\n'+heads.map((h,i)=>'  '.repeat(h.depth-1)+'H'+h.depth+'  '+h.text+(h.depth>(i?heads[i-1].depth:0)+1?'  ⚠ skipped level':'')).join('\n')
+let codeBlocks = 0
+marked.walkTokens(tokens, token => {
+  if (token.type === 'code') codeBlocks++
+})
+return heads.length+' headings · '+codeBlocks+' code blocks\n\n'+heads.map((h,i)=>'  '.repeat(h.depth-1)+'H'+h.depth+'  '+h.text+(h.depth>(i?heads[i-1].depth:0)+1?'  ⚠ skipped level':'')).join('\n')
 }
 // UI
 function render(){el('result').textContent=outline(el('doc').value)}
