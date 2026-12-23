@@ -1,6 +1,8 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Quill Radar</title>
-<style>*{box-sizing:border-box}body{--a:#b4caff;margin:auto;max-width:780px;padding:7vh 5vw;background:radial-gradient(ellipse at top right,#292443,transparent 65%),#100f19;color:#faf6ff;font:17px/1.55 system-ui;min-height:100vh}small,a{color:var(--a);font: bold 13px monospace;letter-spacing:2px}h1{font-size:clamp(38px,8vw,76px);letter-spacing:-.06em;line-height:1;margin:24px 0}p{color:#c7c2d6}button,input,textarea{font:inherit;border:0;border-radius:12px;padding:12px;background:#302d40;color:white;margin:4px;max-width:96%}button{cursor:pointer;background:var(--a);color:#151222;font-weight:bold}button:hover{filter:brightness(1.15)}canvas,textarea{width:100%;margin:20px 0;border-radius:16px;image-rendering:pixelated}textarea{max-width:100%;font:16px/1.6 monospace}footer{margin-top:42px}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin:20px 0}input[type=color]{padding:3px;height:50px;width:80px;vertical-align:middle}</style>
-<small>✦ PLUSH / PLAYGROUND</small><h1>Quill Radar</h1><p>Paste Markdown to map top-level headings, spot skipped levels and count fenced or indented code blocks.</p><textarea rows=9 aria-label="Markdown source" id=doc># Survival journal
+<style>*{box-sizing:border-box}body{--a:#b4caff;margin:auto;max-width:780px;padding:7vh 5vw;background:radial-gradient(ellipse at top right,#292443,transparent 65%),#100f19;color:#faf6ff;font:17px/1.55 system-ui;min-height:100vh}small,a{color:var(--a);font: bold 13px monospace;letter-spacing:2px}h1{font-size:clamp(38px,8vw,76px);letter-spacing:-.06em;line-height:1;margin:24px 0}p{color:#c7c2d6}button,input,textarea{font:inherit;border:0;border-radius:12px;padding:12px;background:#302d40;color:white;margin:4px;max-width:96%}button{cursor:pointer;background:var(--a);color:#151222;font-weight:bold}button:hover{filter:brightness(1.15)}canvas,textarea{width:100%;margin:20px 0;border-radius:16px;image-rendering:pixelated}textarea{max-width:100%;font:16px/1.6 monospace}footer{margin-top:42px}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin:20px 0}input[type=color]{padding:3px;height:50px;width:80px;vertical-align:middle}#jump button{display:block;background:#29283c;color:#cedbff;font:15px/1.45 monospace;text-align:left;overflow-wrap:anywhere}
+#jump button:hover,#jump button:focus-visible{background:#41405a}
+#jump{margin-top:16px}#result{font:15px/1.5 monospace}</style>
+<small>✦ PLUSH / PLAYGROUND</small><h1>Quill Radar</h1><p>Paste Markdown to map top-level headings, spot skipped levels and count code blocks. Select a heading to jump to its source.</p><textarea rows=9 aria-label="Markdown source" id=doc># Survival journal
 
 ## First night
 
@@ -8,7 +10,7 @@
 
 ## Redstone
 
-#### Auto sorter</textarea><button id=clear>Clear</button> <button id=save>Save outline</button><div id=result aria-live=polite></div><footer><a href="https://github.com/plushieslolll/quill-radar">SOURCE</a> · <a href="https://github.com/markedjs/marked">markedjs/marked</a></footer>
+#### Auto sorter</textarea><button id=clear>Clear</button> <button id=save>Save outline</button><nav id="jump" aria-label="Jump to heading"></nav><div id=result aria-live=polite></div><footer><a href="https://github.com/plushieslolll/quill-radar">SOURCE</a> · <a href="https://github.com/markedjs/marked">markedjs/marked</a></footer>
 <script>/**
  * marked v12.0.2 - a markdown parser
  * Copyright (c) 2011-2024, Christopher Jeffrey. (MIT Licensed)
@@ -18,8 +20,8 @@
 
 </script><script>
 const el=id=>document.getElementById(id)
-function outline(s){
-const tokens=marked.lexer(s),heads=tokens.filter(t=>t.type==='heading')
+function outline(s, tokens=marked.lexer(s)){
+const heads=tokens.filter(t=>t.type==='heading')
 let codeBlocks = 0
 marked.walkTokens(tokens, token => {
   if (token.type === 'code') codeBlocks++
@@ -27,9 +29,50 @@ marked.walkTokens(tokens, token => {
 return heads.length+' headings · '+codeBlocks+' code blocks\n\n'+heads.map((h,i)=>'  '.repeat(h.depth-1)+'H'+h.depth+'  '+h.text+(h.depth>(i?heads[i-1].depth:0)+1?'  ⚠ skipped level':'')).join('\n')
 }
 // UI
-function render(){el('result').textContent=outline(el('doc').value)}
-el('doc').oninput=render
-el('clear').onclick=()=>{el('doc').value='';render()}
-el('save').onclick=()=>{const a=document.createElement('a');a.download='outline.txt';a.href=URL.createObjectURL(new Blob([el('result').textContent]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const doc = el('doc')
+function render() {
+  const tokens = marked.lexer(doc.value)
+  el('result').textContent = outline(doc.value,tokens).split('\n')[0]
+  let previous = 0
+  const links = []
+  let offset = 0
+  for (const token of tokens) {
+    const start = doc.value.indexOf(token.raw,offset)
+    if (start < 0) continue
+    offset = start + token.raw.length
+    if (token.type !== 'heading') continue
+    const button = document.createElement('button')
+    const end = start + token.raw.trimEnd().length
+    button.textContent = 'H' + token.depth + '  ' + token.text
+    if (token.depth > previous + 1) button.textContent += '  ⚠ skipped level'
+    previous = token.depth
+    button.style.marginLeft = (token.depth - 1) * 3 + '%'
+    button.style.maxWidth = (98 - (token.depth - 1) * 3) + '%'
+    button.onclick = () => {
+      doc.focus()
+      doc.setSelectionRange(start,end)
+      const mirror = doc.cloneNode(false)
+      mirror.removeAttribute('id')
+      mirror.style.cssText = 'position:fixed;visibility:hidden;top:0;height:1px;min-height:0;max-width:none'
+      mirror.style.width = doc.clientWidth + 'px'
+      mirror.value = doc.value.slice(0,start)
+      document.body.append(mirror)
+      doc.scrollTop = Math.max(0,mirror.scrollHeight - doc.clientHeight / 2)
+      mirror.remove()
+    }
+    links.push(button)
+  }
+  el('jump').replaceChildren(...links)
+  el('save').disabled = !doc.value.trim()
+}
+doc.oninput = render
+el('clear').onclick = () => { doc.value = ''; render(); doc.focus() }
+el('save').onclick = () => {
+  const a = document.createElement('a')
+  a.download = 'outline.txt'
+  a.href = URL.createObjectURL(new Blob([outline(doc.value)]))
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href),1000)
+}
 render()
 </script></html>

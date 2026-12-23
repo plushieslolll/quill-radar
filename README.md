@@ -1,5 +1,7 @@
 # Quill Radar
 
+Select a heading in the navigation list to highlight its source in the editor. Duplicate headings are tracked separately and fenced examples stay out of the list.
+
 Paste Markdown to map top-level headings, spot skipped levels and count fenced or indented code blocks.
 
 [Open demo](https://plushieslolll.github.io/quill-radar/) or download index.html for offline use. All processing happens in your browser.
